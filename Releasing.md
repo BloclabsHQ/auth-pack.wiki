@@ -15,12 +15,12 @@ Version is maintained in two places (keep in sync):
 # 1. Bump version in both files
 # 2. Commit
 git add pyproject.toml blockauth/__init__.py
-git commit -m "chore: bump version to 0.3.0"
+git commit -m "chore: bump version to 0.4.0"
 
 # 3. Tag and push
-git tag v0.3.0
+git tag v0.4.0
 git push origin dev
-git push origin v0.3.0
+git push origin v0.4.0
 ```
 
 ## What Happens on Tag Push
@@ -38,10 +38,10 @@ After release, consumers update their dependency:
 
 ```bash
 # uv (recommended)
-uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl"
+uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.4.0/blockauth-0.4.0-py3-none-any.whl"
 
 # pip
-pip install https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl
+pip install https://github.com/BloclabsHQ/auth-pack/releases/download/v0.4.0/blockauth-0.4.0-py3-none-any.whl
 ```
 
 ## Versioning Policy

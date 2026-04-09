@@ -1,3 +1,5 @@
+> **[Full Documentation](https://bloclabshq.github.io/auth-pack/)**
+
 # BlockAuth
 
 A Python authentication package for Django REST Framework that bridges Web2 and Web3.
@@ -99,7 +101,7 @@ BlockAuth is designed to be pluggable. You inject your own logic at defined hook
 ## Quick Start
 
 ```bash
-uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl"
+uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.4.0/blockauth-0.4.0-py3-none-any.whl"
 ```
 
 ```python

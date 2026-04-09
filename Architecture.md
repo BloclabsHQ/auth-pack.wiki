@@ -294,7 +294,6 @@ blockauth/
 │   └── storage/
 │       ├── base.py           # ICredentialStore ABC, CredentialData
 │       ├── django_storage.py # DjangoCredentialStore
-│       └── memory_storage.py # Testing backend
 └── stepup/
     └── receipt.py            # ReceiptIssuer, ReceiptValidator (Django-independent)
 ```
