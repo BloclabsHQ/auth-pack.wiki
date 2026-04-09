@@ -21,6 +21,8 @@ BlockAuth provides a complete authentication toolkit for Django REST Framework a
 |------|-------------|
 | [Installation](Installation) | Setup and configuration |
 | [API Endpoints](API-Endpoints) | All available endpoints |
+| [Authentication Flows](Authentication-Flows) | Visual sequence diagrams for every auth flow |
+| [Wallet Models](Wallet-Models) | Linked (MetaMask) vs Derived (KDF) — trust and custody models |
 | [Custom JWT Claims](Custom-JWT-Claims) | Extending JWT tokens |
 | [KDF System](KDF-System) | Key derivation for wallets |
 | [TOTP & Passkeys](TOTP-and-Passkeys) | Multi-factor authentication |
