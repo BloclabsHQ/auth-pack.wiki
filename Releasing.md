@@ -1,59 +1,60 @@
 # Releasing
 
-## Version Tracking
+## Merge Strategy
 
-Version is maintained in two places (keep in sync):
+auth-pack uses a **PR-per-release** workflow:
+
+```
+feature branch → PR to dev → accumulate → PR dev→main → tag → release
+```
+
+### Step by step
+
+1. **Feature work** happens on branches off `dev` (e.g., `feat/62-view-tests`)
+2. **PRs merge to `dev`** — CI runs on each PR
+3. **When ready to release:** create a PR `dev → main` with release notes
+4. **After merge to main:** tag and push
+
+```bash
+# Bump version in both files (keep in sync)
+# pyproject.toml → version = "X.Y.Z"
+# blockauth/__init__.py → __version__ = "X.Y.Z"
+
+git checkout main && git pull
+git tag vX.Y.Z
+git push origin vX.Y.Z
+```
+
+5. **Tag push triggers `publish.yml`** → validates version match → builds sdist + wheel → creates GitHub Release
+6. **Docs auto-deploy** on push to main when `docs/` or `mkdocs.yml` change
+
+## Version Files
+
+Keep these two in sync:
 
 | File | Field |
 |------|-------|
 | `pyproject.toml` | `version = "X.Y.Z"` |
 | `blockauth/__init__.py` | `__version__ = "X.Y.Z"` |
 
-## Release Process
+The publish workflow validates they match the tag.
+
+## Versioning
+
+Follow [SemVer](https://semver.org/):
+
+- **PATCH** (0.4.1): Bug fixes, doc updates
+- **MINOR** (0.5.0): New features, backward-compatible
+- **MAJOR** (1.0.0): Breaking changes
+
+## Install from Release
 
 ```bash
-# 1. Bump version in both files
-# 2. Commit
-git add pyproject.toml blockauth/__init__.py
-git commit -m "chore: bump version to 0.4.0"
-
-# 3. Tag and push
-git tag v0.4.0
-git push origin dev
-git push origin v0.4.0
+pip install git+https://github.com/BloclabsHQ/auth-pack.git@v0.4.0
 ```
 
-## What Happens on Tag Push
-
-The `publish.yml` GitHub Actions workflow:
-
-1. Validates tag version matches `pyproject.toml` (fails if mismatch)
-2. Runs `uv build` (produces sdist + wheel)
-3. Creates a GitHub Release with artifacts attached
-4. Auto-generates release notes from commits
-
-## Consumer Installation
-
-After release, consumers update their dependency:
+Or from wheel:
 
 ```bash
-# uv (recommended)
-uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.4.0/blockauth-0.4.0-py3-none-any.whl"
-
-# pip
 pip install https://github.com/BloclabsHQ/auth-pack/releases/download/v0.4.0/blockauth-0.4.0-py3-none-any.whl
 ```
-
-## Versioning Policy
-
-We use [Semantic Versioning](https://semver.org/):
-
-- **MAJOR** (1.0.0): Breaking changes to public API
-- **MINOR** (0.3.0): New features, backward-compatible
-- **PATCH** (0.2.1): Bug fixes, backward-compatible
-
-Breaking changes include:
-- Renamed classes or functions in public API
-- Changed method signatures
-- Removed settings keys
-- Changed trigger context fields
