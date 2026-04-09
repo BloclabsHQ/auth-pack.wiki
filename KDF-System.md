@@ -2,6 +2,8 @@
 
 The Key Derivation Function system enables Web2 users to have blockchain wallets without managing private keys. It deterministically derives Ethereum wallets from email + password.
 
+> **Important:** KDF-derived wallets use a hybrid custody model where both the user and platform can access the private key. This is fundamentally different from "linking" an existing MetaMask wallet (which is self-custodial). See [Wallet Models](Wallet-Models) for the full trust and custody analysis.
+
 ## Services
 
 All KDF services are in `blockauth.kdf.services`:

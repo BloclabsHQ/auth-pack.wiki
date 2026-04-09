@@ -4,21 +4,18 @@
 
 ### From GitHub Releases (recommended)
 
-```toml
-# pyproject.toml (Poetry)
-[tool.poetry.dependencies]
-blockauth = { url = "https://github.com/BloclabsHQ/auth-pack/releases/download/v0.2.0/blockauth-0.2.0-py3-none-any.whl" }
-```
-
 ```bash
-# Or pip
-pip install https://github.com/BloclabsHQ/auth-pack/releases/download/v0.2.0/blockauth-0.2.0-py3-none-any.whl
+# uv (recommended)
+uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl"
+
+# pip
+pip install https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl
 ```
 
 ### From Git
 
-```toml
-blockauth = { git = "https://github.com/BloclabsHQ/auth-pack.git", branch = "dev" }
+```bash
+uv add "blockauth @ git+https://github.com/BloclabsHQ/auth-pack.git@dev"
 ```
 
 ### Editable (local development)

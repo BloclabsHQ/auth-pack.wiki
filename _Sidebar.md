@@ -2,6 +2,7 @@
 
 - [[Home]]
 - [[Installation]]
+- [[Architecture]]
 - [[API Endpoints]]
 - [[Authentication Flows]]
 - [[Wallet Models]]
