@@ -226,7 +226,7 @@ TOTP and Passkey modules use pluggable storage backends:
 | `ITOTP2FAStore` | `DjangoTOTP2FAStore` | Where TOTP secrets and verification logs live |
 | `ICredentialStore` | `DjangoCredentialStore` | Where WebAuthn credentials live |
 
-Both have in-memory implementations (`MemoryTOTPStore`, `MemoryCredentialStore`) for testing.
+The passkey module includes an in-memory implementation (`MemoryCredentialStore`) for testing.
 
 ## Step-Up Authentication
 
@@ -285,8 +285,7 @@ blockauth/
 │   │   └── encryption.py     # Secret encryption
 │   └── storage/
 │       ├── base.py           # ITOTP2FAStore ABC, TOTP2FAData
-│       ├── django_storage.py # DjangoTOTP2FAStore
-│       └── memory_storage.py # Testing backend
+│       └── django_storage.py # DjangoTOTP2FAStore
 ├── passkey/
 │   ├── services/
 │   │   ├── passkey_service.py # PasskeyService

@@ -60,7 +60,7 @@ result = manager.create_wallet(email, password)
 # result contains: wallet_address, encrypted keys (user + platform)
 
 # Platform can recover any wallet
-private_key = manager.platform_decrypt(encrypted_platform_key)
+private_key = manager.decrypt_with_platform_key(result['platform_encrypted_key'])
 ```
 
 ## Security

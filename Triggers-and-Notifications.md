@@ -56,10 +56,14 @@ class MyNotification(BaseNotification):
 
 | Event | When |
 |-------|------|
-| `otp_request` | OTP generated (signup, login, reset) |
-| `success_password_reset` | Password reset completed |
-| `success_password_change` | Password change completed |
-| `success_email_change` | Email change completed |
+| `otp.request` | OTP generated (signup, login, reset) |
+| `success.password_reset` | Password reset completed |
+| `success.password_change` | Password change completed |
+| `success.email_change` | Email change completed |
+| `passkey.registered` | New passkey registered |
+| `passkey.authenticated` | Passkey login succeeded |
+| `passkey.revoked` | Passkey deleted |
+| `passkey.counter_regression` | Possible cloned authenticator detected |
 
 ### Configuration
 

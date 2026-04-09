@@ -33,7 +33,6 @@ pip install -e ./auth-pack
 INSTALLED_APPS = [
     'blockauth',
     'rest_framework',
-    'drf_spectacular',
 ]
 ```
 
@@ -116,3 +115,7 @@ BLOCK_AUTH_SETTINGS = {
 | `POST_LOGIN_TRIGGER` | DummyPostLoginTrigger | Post-login hook |
 | `POST_PASSWORD_CHANGE_TRIGGER` | DummyPostPasswordChangeTrigger | Password change hook |
 | `POST_PASSWORD_RESET_TRIGGER` | DummyPostPasswordResetTrigger | Password reset hook |
+| `BLOCK_AUTH_LOGGER_CLASS` | DummyLogger | Logger implementation |
+| `WALLET_MESSAGE_TTL` | 300 | Signed wallet message expiry (seconds) |
+| `ROTATE_REFRESH_TOKENS` | True | Blacklist old refresh token on rotation |
+| `REQUEST_LIMIT` | (3, 30) | (max requests, window seconds) per identifier+IP |

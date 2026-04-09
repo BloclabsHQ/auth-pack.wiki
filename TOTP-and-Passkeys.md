@@ -82,4 +82,4 @@ Biometric data never leaves the user's device. The server only stores:
 - Public key (public)
 - Sign count (replay prevention)
 
-See `docs/WEBAUTHN_PASSKEY_DPIA.md` for the full data protection impact assessment.
+See `docs/WEBAUTHN_PASSKEY_DPIA.md` in the source repository for the full data protection impact assessment.

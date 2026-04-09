@@ -28,7 +28,7 @@ git push origin v0.3.0
 The `publish.yml` GitHub Actions workflow:
 
 1. Validates tag version matches `pyproject.toml` (fails if mismatch)
-2. Runs `poetry build` (produces sdist + wheel)
+2. Runs `uv build` (produces sdist + wheel)
 3. Creates a GitHub Release with artifacts attached
 4. Auto-generates release notes from commits
 
@@ -36,12 +36,13 @@ The `publish.yml` GitHub Actions workflow:
 
 After release, consumers update their dependency:
 
-```toml
-# pyproject.toml
-blockauth = { url = "https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl" }
-```
+```bash
+# uv (recommended)
+uv add "blockauth @ https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl"
 
-Then run `poetry update blockauth`.
+# pip
+pip install https://github.com/BloclabsHQ/auth-pack/releases/download/v0.3.0/blockauth-0.3.0-py3-none-any.whl
+```
 
 ## Versioning Policy
 

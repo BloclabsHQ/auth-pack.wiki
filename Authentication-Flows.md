@@ -259,7 +259,7 @@ User Device             Frontend               BlockAuth              Database
      |                     |<-- {access, refresh} -|                      |
 ```
 
-**Biometric data never reaches the server.** The server only receives and stores cryptographic public keys. See the GDPR analysis in the [Passkey README](../blockauth/passkey/README.md).
+**Biometric data never reaches the server.** The server only receives and stores cryptographic public keys. See the GDPR analysis in `blockauth/passkey/README.md` in the source repository.
 
 ---
 

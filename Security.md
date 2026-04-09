@@ -54,5 +54,6 @@ All code must comply with the project's [SECURITY_STANDARDS.md](https://github.c
 
 | Endpoint Type | Default Limit |
 |--------------|---------------|
-| General auth | 3 requests / 30 seconds |
-| OTP requests | 5 / minute, 20 / day |
+| General auth (`RequestThrottle`) | 3 requests / 30 seconds (configurable via `REQUEST_LIMIT`) |
+| OTP requests (`OTPThrottle`) | 3 / 30 seconds + 10 / day per identifier |
+| Login endpoints (`EnhancedThrottle`) | 10 / 60 seconds, lockout after 5 consecutive failures (15 min cooldown) |
