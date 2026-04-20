@@ -132,60 +132,159 @@ User                         BlockAuth                         Database
 
 ---
 
-## Flow 4: Web3 Wallet Login (MetaMask)
+## Flow 4: Web3 Wallet Login (SIWE / EIP-4361)
 
-**Endpoint**: `POST /auth/login/wallet/`
+**Endpoints**: `POST /auth/login/wallet/challenge/` → `POST /auth/login/wallet/`
 **Feature flag**: `WALLET_LOGIN`
 
-> See [[Wallet Models]] for the full trust model and custody analysis.
+> See [[Wallet Models]] for the full trust model and custody analysis, and [[Security]] for the SIWE hardening items.
+
+Wallet login uses [EIP-4361 (Sign-In with Ethereum)](https://eips.ethereum.org/EIPS/eip-4361) with a **server-issued, single-use nonce**. The flow is two round-trips so the server owns the entire signed plaintext — the client never picks the nonce, the timestamp, or any part of the message wording.
+
+### Round-trip 1: Challenge
 
 ```
-User's Wallet          Frontend               BlockAuth              Database/Cache
-     |                    |                       |                       |
-     |                    |  1. Frontend creates  |                       |
-     |                    |  structured message:   |                       |
-     |                    |  {                     |                       |
-     |                    |    body: "Sign in",    |                       |
-     |                    |    nonce: "uuid-v4",   |                       |
-     |                    |    timestamp: now()    |                       |
-     |                    |  }                     |                       |
-     |                    |                       |                       |
-     |  Sign message      |                       |                       |
-     |<-------------------|                       |                       |
-     |  (MetaMask popup:  |                       |                       |
-     |   "Sign in to...")  |                       |                       |
-     |  User clicks Sign  |                       |                       |
-     |  signature ------->|                       |                       |
-     |                    |                       |                       |
-     |                    |  POST /login/wallet/  |                       |
-     |                    |  {address, message,   |                       |
-     |                    |   signature}           |                       |
-     |                    |--------------------->|                       |
-     |                    |                       |  1. Parse JSON msg     |
-     |                    |                       |  2. Validate timestamp |
-     |                    |                       |     (< WALLET_MESSAGE  |
-     |                    |                       |      _TTL seconds)     |
-     |                    |                       |  3. Check nonce not    |
-     |                    |                       |     in cache --------->|
-     |                    |                       |  4. Recover signer     |
-     |                    |                       |     from signature     |
-     |                    |                       |  5. hmac.compare_digest|
-     |                    |                       |     (recovered, addr)  |
-     |                    |                       |  6. Consume nonce ---->|
-     |                    |                       |  7. Find/create user ->|
-     |                    |                       |  8. Fire triggers      |
-     |                    |                       |  9. Generate JWT       |
-     |                    |<-- {access, refresh} -|                       |
+Frontend                          BlockAuth                          Database
+  |                                  |                                 |
+  |  POST /login/wallet/challenge/    |                                 |
+  |  {address}                        |                                 |
+  |--------------------------------->|                                 |
+  |                                  |  1. Validate address (0x + hex)  |
+  |                                  |  2. Resolve domain against       |
+  |                                  |     WALLET_LOGIN_EXPECTED_       |
+  |                                  |     DOMAINS allow-list           |
+  |                                  |  3. Generate nonce               |
+  |                                  |     (secrets.token_hex(16))      |
+  |                                  |  4. Build SIWE plaintext         |
+  |                                  |     server-side (domain, uri,    |
+  |                                  |     chain_id, nonce, issued_at,  |
+  |                                  |     expiration_time)             |
+  |                                  |  5. Persist nonce row --------->|
+  |<-- {message, nonce, domain,      |     (TTL: WALLET_LOGIN_NONCE_    |
+  |    chain_id, uri, issued_at,     |      TTL_SECONDS, default 300)   |
+  |    expires_at} -----------------|                                 |
 ```
 
-**Critical security properties**:
-- Private key **never** leaves the user's device
-- Platform stores **only** the public address
-- Nonces are single-use (cached, rejected on replay)
-- Timestamps prevent old signatures from being reused
-- All address comparisons are timing-safe
+### Round-trip 2: Sign + verify
 
-**What gets stored**: `wallet_address` (public) on the user model. Nothing else.
+```
+User's Wallet          Frontend               BlockAuth              Database
+     |                    |                       |                      |
+     |  Sign `message`    |                       |                      |
+     |  verbatim          |                       |                      |
+     |<-------------------|                       |                      |
+     |  (Wallet shows     |                       |                      |
+     |   SIWE prompt)     |                       |                      |
+     |  signature ------->|                       |                      |
+     |                    |                       |                      |
+     |                    |  POST /login/wallet/  |                      |
+     |                    |  {wallet_address,     |                      |
+     |                    |   message, signature} |                      |
+     |                    |--------------------->|                      |
+     |                    |                       |  1. Parse SIWE       |
+     |                    |                       |     plaintext        |
+     |                    |                       |     (CRLF-tolerant,  |
+     |                    |                       |      dup-field aware)|
+     |                    |                       |  2. address match    |
+     |                    |                       |  3. Domain in allow- |
+     |                    |                       |     list             |
+     |                    |                       |  4. URI host ==      |
+     |                    |                       |     domain (#117)    |
+     |                    |                       |  5. Timestamp checks |
+     |                    |                       |     (notBefore, exp) |
+     |                    |                       |  6. SELECT ... FOR   |
+     |                    |                       |     UPDATE on nonce  |
+     |                    |                       |     row ------------>|
+     |                    |                       |  7. Cross-check      |
+     |                    |                       |     domain / chain_id|
+     |                    |                       |     against nonce row|
+     |                    |                       |  8. Low-s malleability
+     |                    |                       |     check            |
+     |                    |                       |  9. recover_message  |
+     |                    |                       |     == claimed addr  |
+     |                    |                       |  10. Mark nonce      |
+     |                    |                       |      consumed ------>|
+     |                    |                       |  11. Find/create user|
+     |                    |                       |      (get_or_create, |
+     |                    |                       |       post-commit    |
+     |                    |                       |       triggers)      |
+     |                    |                       |  12. Issue JWTs      |
+     |                    |<-- {access, refresh,  |                      |
+     |                    |    user} ------------|                      |
+```
+
+### Response payload (issue #97)
+
+```json
+{
+  "access": "<jwt>",
+  "refresh": "<jwt>",
+  "user": {
+    "id": "<uuid>",
+    "email": null,
+    "is_verified": false,
+    "wallet_address": "0xabc...",
+    "first_name": null,
+    "last_name": null
+  }
+}
+```
+
+Wallet-first Creators have no email; `email` is `null` (never coerced to `""`).
+
+### Error codes
+
+All failures return a consistent envelope: `{"error": {"code": "<code>", "message": "<human-readable>"}}`. The `code` field is the stable contract. See [[Security]] for what each check enforces.
+
+| Code | Status | Meaning |
+|---|---|---|
+| `malformed_message` | 400 | SIWE plaintext didn't parse |
+| `invalid_address` | 400 | Wallet address not 0x-prefixed 42-char hex |
+| `address_mismatch` | 400 | `wallet_address` body field ≠ SIWE address line |
+| `unsupported_version` | 400 | Non-`1` SIWE version |
+| `domain_not_allowed` | 400 | Requested domain not in `WALLET_LOGIN_EXPECTED_DOMAINS` |
+| `domain_mismatch` | 401 | Signed SIWE domain not in allow-list |
+| `uri_host_mismatch` | 401 | SIWE URI host ≠ SIWE domain (#117) |
+| `not_yet_valid` | 401 | `notBefore` in the future |
+| `expired` | 401 | SIWE `expirationTime` has passed |
+| `nonce_invalid` | 401 | Nonce unknown, already consumed, or expired |
+| `nonce_domain_mismatch` | 401 | SIWE domain ≠ domain recorded with the nonce |
+| `nonce_chain_mismatch` | 401 | SIWE chain_id ≠ chain_id recorded with the nonce |
+| `nonce_expired` | 401 | Nonce row has passed its TTL |
+| `invalid_signature` | 400 | Signature not 65 bytes / not hex / bad recovery byte |
+| `malleable_signature` | 400 | `s` value above `secp256k1_n / 2` |
+| `signature_recovery_failed` | 400 | `recover_message` rejected the signature |
+| `signature_mismatch` | 401 | Recovered signer ≠ claimed wallet_address |
+| `signature_internal_error` | 500 | Library regression (Sentry alert, not attacker input) |
+| `login_failed` | 401 | Auto-create disabled and wallet not registered (generic — anti-oracle) |
+| `auto_create_disabled` | 403 | Auto-create disabled, with `WALLET_LOGIN_EXPOSE_REGISTRATION_STATUS=True` |
+
+### Critical security properties
+
+- Private key **never** leaves the user's device.
+- Platform stores **only** the public address.
+- Nonces are **single-use**, consumed atomically under `SELECT ... FOR UPDATE`.
+- **Server owns the plaintext** — no client-chosen fields reach the signed bytes.
+- URI host must match domain (`uri_host_mismatch` — #117). Prevents phishing domains whose URI points at a different host from passing the allow-list.
+- Low-s malleability bound (`malleable_signature`).
+- Strict domain allow-list — no wildcard suffixes, no subdomain leniency.
+
+### Required settings
+
+```python
+# settings.py
+WALLET_LOGIN_EXPECTED_DOMAINS = ("app.example.com", "staging.example.com")
+WALLET_LOGIN_DEFAULT_CHAIN_ID = 1            # Mainnet; override per deployment
+WALLET_LOGIN_NONCE_TTL_SECONDS = 300         # 5 min; tighten if needed
+WALLET_LOGIN_AUTO_CREATE = False             # Closed membership; recommended default
+# WALLET_LOGIN_EXPOSE_REGISTRATION_STATUS = True  # Opt in to 403 for unknown wallets
+```
+
+### Periodic cleanup
+
+The `expires_at` column is indexed for the periodic `prune_wallet_nonces` management command. Consumers schedule it themselves. See the [README](https://github.com/BloclabsHQ/auth-pack#scheduling-prune_wallet_nonces) for cron / Celery Beat / Kubernetes CronJob / ECS examples. The command emits a `wallet_nonce.pruned` observability event per batch (see the [Observability section](https://github.com/BloclabsHQ/auth-pack#observability--metrics) for the callback contract).
+
+**What gets stored**: `wallet_address` (public) on the user model, plus one `WalletLoginNonce` row per challenge (short-lived).
 
 ---
 

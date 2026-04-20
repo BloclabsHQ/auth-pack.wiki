@@ -17,66 +17,79 @@ BlockAuth supports two fundamentally different wallet models with very different
 
 ---
 
-## Model A: Linked Wallet (Signature Verification)
+## Model A: Linked Wallet (SIWE / EIP-4361)
 
 ### What happens when a user "connects" MetaMask
 
-When a user logs in with their wallet, **they never share their private key**. The entire flow is a cryptographic proof of ownership:
+When a user logs in with their wallet, **they never share their private key**. Auth-pack uses [EIP-4361 (Sign-In with Ethereum)](https://eips.ethereum.org/EIPS/eip-4361) — a two-round-trip flow where the **server owns the entire signed plaintext**:
 
 ```
-User's MetaMask                    BlockAuth Server
-     |                                |
-     |  Frontend requests a challenge |
-     |  message to sign:              |
-     |  {                             |
-     |    "body": "Sign in to MyApp", |
-     |    "nonce": "a1b2c3d4-...",    |
-     |    "timestamp": 1712345678     |
-     |  }                             |
-     |                                |
-     |  User sees MetaMask popup:     |
-     |  "Sign in to MyApp"            |
-     |  [Sign] [Reject]               |
-     |         |                      |
-     |  User clicks Sign              |
-     |  MetaMask signs message        |
-     |  using private key             |
-     |  (key never leaves device)     |
-     |         |                      |
-     |  Send: address + message +     |
-     |  signature (NOT private key)   |
-     |  -------------------------------->
-     |                                |  1. Parse JSON message
-     |                                |  2. Validate timestamp (< 5 min)
-     |                                |  3. Check nonce not reused
-     |                                |  4. Recover signer from signature
-     |                                |  5. Compare recovered == claimed
-     |                                |     (timing-safe comparison)
-     |                                |  6. Consume nonce
-     |                                |  7. Issue JWT tokens
-     |  <--- {access, refresh} -------|
+User's MetaMask       Frontend              BlockAuth Server
+     |                   |                        |
+     |                   |  POST /login/wallet/   |
+     |                   |  challenge/            |
+     |                   |  {address}             |
+     |                   |----------------------->|
+     |                   |                        |  Server mints:
+     |                   |                        |    nonce (32 hex chars)
+     |                   |                        |    SIWE plaintext
+     |                   |                        |    (domain, uri, chain_id,
+     |                   |                        |     issued_at, expires_at)
+     |                   |<-- {message, nonce,    |
+     |                   |    domain, ...}--------|
+     |                   |                        |
+     |  Sign message     |                        |
+     |  verbatim (wallet |                        |
+     |  shows SIWE      |                        |
+     |  prompt)          |                        |
+     |<------------------|                        |
+     |  signature ------>|                        |
+     |                   |  POST /login/wallet/   |
+     |                   |  {wallet_address,      |
+     |                   |   message, signature}  |
+     |                   |----------------------->|
+     |                   |                        |  1. Parse SIWE plaintext
+     |                   |                        |  2. address matches
+     |                   |                        |  3. domain in allow-list
+     |                   |                        |  4. URI host == domain (#117)
+     |                   |                        |  5. timestamps (notBefore/exp)
+     |                   |                        |  6. SELECT ... FOR UPDATE
+     |                   |                        |     on nonce row
+     |                   |                        |  7. low-s malleability check
+     |                   |                        |  8. recover signer ==
+     |                   |                        |     claimed address
+     |                   |                        |  9. mark nonce consumed
+     |                   |                        |  10. find/create user
+     |                   |                        |  11. issue JWT tokens
+     |                   |<-- {access, refresh,   |
+     |                   |    user} --------------|
 ```
 
 ### What BlockAuth stores
 
-For a linked wallet user, the **only thing stored** is:
+For a linked wallet user, the **only thing stored on the user model** is:
 
 ```python
-# From wallet_serializers.py
 user = _User.objects.create(
-    wallet_address=wallet_address,  # Public address only
-    is_verified=False
+    wallet_address=wallet_address,  # Public address only (0x-prefixed, lowercased)
+    is_verified=False,              # email=None until they add one
 )
 ```
 
-That's it. The public wallet address. This is equivalent to storing someone's home address -- it tells you where they live but doesn't give you a key to the front door.
+That's it on the user row. A short-lived `WalletLoginNonce` row also exists during the challenge → login window (5 min default); it is consumed on successful login and reaped by the `prune_wallet_nonces` management command after that.
+
+Storing a public wallet address is equivalent to storing someone's home address — it tells you where they live but doesn't give you a key to the front door.
 
 ### Security properties
 
 - **No private key exposure**: The private key never leaves the user's device. BlockAuth receives a signature (proof), not a key.
-- **Replay protection**: Each signature requires a fresh nonce + timestamp. Used nonces are cached and rejected. Messages expire after 5 minutes (configurable via `WALLET_MESSAGE_TTL`).
-- **Timing-safe comparison**: Address matching uses `hmac.compare_digest()` to prevent timing attacks.
+- **Server-controlled plaintext**: The nonce, timestamps, domain, URI, and chain_id are all chosen by the server. The client cannot pick any field that goes into the signed bytes.
+- **Single-use nonces**: Consumed atomically under `SELECT ... FOR UPDATE`. Two concurrent requests with the same signature cannot both win.
+- **Strict domain binding**: `WALLET_LOGIN_EXPECTED_DOMAINS` is an allow-list with **no wildcards, no subdomain leniency**. The URI host must match the domain (item 11 of the hardening list, issue #117) so phishing domains whose URI points at a different host cannot pass the allow-list.
+- **Low-s malleability bound**: Signatures with `s > secp256k1_n / 2` are rejected as `malleable_signature`.
 - **No spending ability**: The platform cannot move funds, approve contracts, or take any on-chain action with the user's wallet. It only knows the address.
+
+See [[Security]] for the full list of 11 hardening items shipped with the SIWE port, and [[Authentication Flows]] Flow 4 for the complete flow + error-code table.
 
 ### Analogy
 
